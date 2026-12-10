@@ -1,0 +1,105 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "isent"
+dynamic = ["version"]
+description = "The official Python SDK for the isent email API."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "isent" }]
+keywords = ["isent", "email", "transactional email", "email api", "sdk", "webhooks", "django"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Framework :: AsyncIO",
+  "Framework :: Django",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Communications :: Email",
+  "Typing :: Typed",
+]
+dependencies = ["httpx>=0.27,<1"]
+
+[project.optional-dependencies]
+django = ["django>=4.2"]
+
+[project.urls]
+Homepage = "https://isent.dev"
+Repository = "https://github.com/isent-dev/isent-python"
+Source = "https://github.com/isent-dev/isent-python"
+Issues = "https://github.com/isent-dev/isent-python/issues"
+Changelog = "https://github.com/isent-dev/isent-python/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=6",
+  "mypy>=1.13",
+  "ruff>=0.8",
+  # Django 6 needs Python 3.12; older Pythons test against the 5.2 LTS.
+  "django>=5.2,<6; python_version < '3.12'",
+  "django>=6; python_version >= '3.12'",
+  "django-stubs>=5.1",
+  # Header types of the web frameworks, for the webhook tests.
+  "starlette>=0.40",
+  "werkzeug>=3",
+]
+
+[tool.hatch.version]
+path = "src/isent/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/isent"]
+
+[tool.hatch.build.targets.sdist]
+# The tests read openapi/ and tests/contract/, which only the repository has: they stay out of the sdist.
+include = ["src/isent", "scripts", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["isent"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 95
+exclude_also = ["if TYPE_CHECKING:", "@overload", "raise NotImplementedError", "\\.\\.\\."]
+
+[tool.mypy]
+strict = true
+python_version = "3.10"
+files = ["src/isent"]
+warn_unreachable = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "C4", "SIM", "RUF", "PT", "PIE", "RET"]
+ignore = [
+  "RUF022", # __all__ is grouped by kind, not sorted
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/isent/_sync/*" = ["UP028"] # `yield from` has no async twin
+"tests/**" = ["B011"]
