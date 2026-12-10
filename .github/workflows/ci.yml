@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ${{ fromJSON((github.event.repository.visibility == 'public' || github.event_name == 'workflow_dispatch') && '["3.10", "3.13"]' || '["3.10"]') }}
+    env:
+      ISENT_CONTRACT_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.12"
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: tests/contract/prism/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: uv sync --locked
+      - name: Lint
+        run: uv run --no-sync ruff check . && uv run --no-sync ruff format --check .
+      - name: Sync client is generated from the async one
+        run: uv run --no-sync python scripts/unasync.py --check
+      - name: Types (mypy --strict)
+        run: uv run --no-sync mypy && uv run --no-sync mypy scripts/smoke.py
+      - name: Unit tests (with coverage)
+        run: uv run --no-sync pytest --cov --cov-report=term-missing:skip-covered
+      - name: Contract scenarios (Prism)
+        run: |
+          (cd tests/contract/prism && bun install --frozen-lockfile --ignore-scripts)
+          tests/contract/prism/node_modules/.bin/prism mock -h 127.0.0.1 -p 4010 openapi/isent.openapi.json > prism.log 2>&1 &
+          for _ in $(seq 1 90); do grep -q "Prism is listening" prism.log && break; sleep 1; done
+          grep -q "Prism is listening" prism.log || { cat prism.log; exit 1; }
+          ISENT_CONTRACT_URL=http://127.0.0.1:4010 uv run --no-sync pytest tests/contract
+      - name: Build
+        run: uv build
+
+  release-guards:
+    name: Verify release guard scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Verify guard.mjs and registry.mjs load cleanly
+        run: |
+          node scripts/release/guard.mjs version pep440 1.0.0
+          node --input-type=module -e '
+            import * as reg from "./scripts/release/registry.mjs";
+            if (typeof reg.checkNpm !== "function" || typeof reg.checkGo !== "function") process.exit(1);
+          '
