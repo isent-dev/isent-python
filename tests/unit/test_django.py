@@ -203,6 +203,26 @@ def sent_attachments(isent: Isent, stub: Stub, message: mail.EmailMessage) -> li
     return attachments
 
 
+def test_inline_mime_content_id(isent: Isent, stub: Stub) -> None:
+    message = mail.EmailMultiAlternatives("Hi", "Hi", to=["a@example.com"])
+    message.attach_alternative('<img src="cid:logo@example.com">', "text/html")
+    logo = MIMEPart()
+    logo.set_content(
+        b"x", maintype="image", subtype="png", disposition="inline", filename="logo.png", cid="<logo@example.com>"
+    )
+    file = MIMEPart()
+    file.set_content("notes", disposition="attachment", filename="notes.txt", cid="<file@example.com>")
+    message.attachments += [logo, file]
+    inline, ordinary = sent_attachments(isent, stub, message)
+    assert inline == {
+        "filename": "logo.png",
+        "content": "eA==",
+        "content_type": "image/png",
+        "content_id": "logo@example.com",
+    }
+    assert "content_id" not in ordinary
+
+
 def test_attaches_a_forwarded_email_as_the_eml_it_holds(isent: Isent, stub: Stub) -> None:
     original = forwarded_email()
     message = mail.EmailMessage("Fwd: Order 42", "See below.", to=["ops@acme.com"])

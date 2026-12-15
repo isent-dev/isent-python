@@ -64,6 +64,8 @@ class AttachmentParam(TypedDict, total=False):
     path: str | os.PathLike[str]
     url: str
     content_type: str
+    content_id: str
+    """Unique inline ID for this message, without angle brackets or the ``cid:`` prefix."""
 
 
 class TopicSubscriptionParam(TypedDict):

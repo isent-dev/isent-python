@@ -179,6 +179,10 @@ def _attachment(item: Any) -> AttachmentParam:
     attachment: AttachmentParam = {"filename": filename, "content": base64.b64encode(content).decode("ascii")}
     if mimetype:
         attachment["content_type"] = mimetype
+    if isinstance(item, Message) and item.get_content_disposition() != "attachment" and "Content-ID" in item:
+        # MIME wraps a Content-ID in angle brackets. The send API takes its bare value.
+        cid = str(item["Content-ID"]).strip()
+        attachment["content_id"] = cid[1:-1] if cid.startswith("<") and cid.endswith(">") else cid
     return attachment
 
 

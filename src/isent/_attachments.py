@@ -62,12 +62,14 @@ def _read_stream(stream: IO[bytes]) -> bytes:
     return bytes(data)
 
 
-def _wire(filename: str | None, content: str, content_type: str | None) -> dict[str, str]:
+def _wire(filename: str | None, content: str, content_type: str | None, content_id: str | None) -> dict[str, str]:
     if not filename:
         raise _invalid("An attachment needs a filename.")
     encoded = {"filename": filename, "content": content}
     if content_type:
         encoded["content_type"] = content_type
+    if content_id is not None:
+        encoded["content_id"] = content_id
     return encoded
 
 
@@ -90,18 +92,19 @@ def encode_local(attachment: Mapping[str, Any]) -> dict[str, str]:
     (source,) = _sources(attachment)
     filename = attachment.get("filename")
     content_type = attachment.get("content_type")
+    content_id = attachment.get("content_id")
     if source == "path":
         path = attachment["path"]
-        return _wire(filename or _basename(os.fspath(path)), _b64(_read_path(path)), content_type)
+        return _wire(filename or _basename(os.fspath(path)), _b64(_read_path(path)), content_type, content_id)
     content = attachment["content"]
     if isinstance(content, str):
-        return _wire(filename, content, content_type)
+        return _wire(filename, content, content_type, content_id)
     if isinstance(content, (bytes, bytearray, memoryview)):
-        return _wire(filename, _b64(content), content_type)
+        return _wire(filename, _b64(content), content_type, content_id)
     if hasattr(content, "read"):
         name = getattr(content, "name", None)
         default = _basename(name) if isinstance(name, str) else None
-        return _wire(filename or default, _b64(_read_stream(content)), content_type)
+        return _wire(filename or default, _b64(_read_stream(content)), content_type, content_id)
     raise _invalid(f"Attachment content must be base64 text, bytes or a binary file, not {type(content).__name__}.")
 
 
@@ -194,7 +197,9 @@ def downloaded(attachment: Mapping[str, Any], url: str, content: bytes, response
     content_type = attachment.get("content_type") or (response_type or "").split(";")[0].strip() or None
     given_filename = attachment.get("filename")
     derived = not given_filename
-    encoded = _wire(given_filename if not derived else url_filename(url), _b64(content), content_type)
+    encoded = _wire(
+        given_filename if not derived else url_filename(url), _b64(content), content_type, attachment.get("content_id")
+    )
     return cast(dict[str, str], _AttachmentDict(encoded, url_derived=derived))
 
 
@@ -236,6 +241,8 @@ class _AttachmentDict(dict[str, Any]):
 class Attachment:
     """Build attachments for ``emails.send``: from a file path, bytes, a binary file object or a URL.
 
+    Set ``content_id`` to a unique bare ID such as ``logo`` and use ``cid:logo`` in the email HTML.
+
     Each returns an SDK-owned ``dict`` whose ``repr()``, ``str()`` and ``pprint`` redact signed URLs (to origin
     only), URL-derived filenames (``[from-url]``) and base64 content while ``json.dumps`` preserves wire fields.
     Caller-owned plain ``dict`` literals (``{"path": ...}``, ``{"url": ...}``, ``{"content": ...}``) also work and
@@ -249,28 +256,46 @@ class Attachment:
 
     @staticmethod
     def from_path(
-        path: str | os.PathLike[str], *, filename: str | None = None, content_type: str | None = None
+        path: str | os.PathLike[str],
+        *,
+        filename: str | None = None,
+        content_type: str | None = None,
+        content_id: str | None = None,
     ) -> AttachmentParam:
         """A file on disk, named after the file unless you pass ``filename``."""
-        encoded = encode_local({"path": path, "filename": filename, "content_type": content_type})
+        encoded = encode_local(
+            {"path": path, "filename": filename, "content_type": content_type, "content_id": content_id}
+        )
         return _typed(encoded)
 
     @staticmethod
     def from_bytes(
-        content: bytes | bytearray | memoryview, filename: str, *, content_type: str | None = None
+        content: bytes | bytearray | memoryview,
+        filename: str,
+        *,
+        content_type: str | None = None,
+        content_id: str | None = None,
     ) -> AttachmentParam:
         """Bytes in memory."""
-        encoded = encode_local({"content": content, "filename": filename, "content_type": content_type})
+        encoded = encode_local(
+            {"content": content, "filename": filename, "content_type": content_type, "content_id": content_id}
+        )
         return _typed(encoded)
 
     @staticmethod
-    def from_file(file: IO[bytes], *, filename: str | None = None, content_type: str | None = None) -> AttachmentParam:
+    def from_file(
+        file: IO[bytes], *, filename: str | None = None, content_type: str | None = None, content_id: str | None = None
+    ) -> AttachmentParam:
         """A binary file object (``open(path, "rb")``, ``io.BytesIO``, an upload), read to its end now."""
-        encoded = encode_local({"content": file, "filename": filename, "content_type": content_type})
+        encoded = encode_local(
+            {"content": file, "filename": filename, "content_type": content_type, "content_id": content_id}
+        )
         return _typed(encoded)
 
     @staticmethod
-    def from_url(url: str, *, filename: str | None = None, content_type: str | None = None) -> AttachmentParam:
+    def from_url(
+        url: str, *, filename: str | None = None, content_type: str | None = None, content_id: str | None = None
+    ) -> AttachmentParam:
         """A URL downloaded when sending; ``repr()`` and ``str()`` show only its origin."""
         checked = parse_url(url)
         data: dict[str, str] = {"url": checked}
@@ -279,11 +304,10 @@ class Attachment:
             data["filename"] = filename
         if content_type is not None:
             data["content_type"] = content_type
+        if content_id is not None:
+            data["content_id"] = content_id
         return cast(AttachmentParam, _AttachmentDict(data, url_derived=derived))
 
 
-def _typed(encoded: dict[str, str], *, url_derived: bool = False) -> AttachmentParam:
-    attachment: dict[str, str] = {"filename": encoded["filename"], "content": encoded["content"]}
-    if "content_type" in encoded:
-        attachment["content_type"] = encoded["content_type"]
-    return cast(AttachmentParam, _AttachmentDict(attachment, url_derived=url_derived))
+def _typed(encoded: dict[str, str]) -> AttachmentParam:
+    return cast(AttachmentParam, _AttachmentDict(encoded))
