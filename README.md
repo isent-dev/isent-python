@@ -77,10 +77,10 @@ Every method also takes `request_options={"timeout": 5, "max_retries": 0, "heade
 
 ### Resources
 
-`emails`, `domains`, `api_keys`, `contacts` (with `contacts.topics`), `segments` (with `segments.contacts`), `topics`,
-`broadcasts`, `templates`, `events`, `webhooks` (with `webhooks.deliveries`) and `suppressions`. Method names follow
-the API reference in snake_case: `list`, `create`, `get`, `update`, `delete` and actions such as `emails.cancel`,
-`domains.verify`, `templates.publish` or `webhooks.rotate_secret`.
+`emails`, `received_emails` (with `received_emails.attachments`), `domains`, `api_keys`, `contacts` (with `contacts.topics`),
+`segments` (with `segments.contacts`), `topics`, `broadcasts`, `templates`, `events`, `webhooks` (with `webhooks.deliveries`)
+and `suppressions`. Method names follow the API reference in snake_case, including `list`, `create`, `get`, `update`,
+`delete` and actions such as `emails.cancel`, `domains.verify`, `templates.publish` or `webhooks.rotate_secret`.
 
 ```python
 domain = isent.domains.create(name="mail.acme.com")
@@ -185,7 +185,8 @@ key would make every later send a replay of the first. No other operation sends 
 
 ## Pagination
 
-Paginated lists (`emails`, `contacts`, `broadcasts`, `suppressions`, `webhooks.deliveries`) return one page:
+Paginated lists (`emails`, `received_emails`, `contacts`, `broadcasts`, `suppressions`, `webhooks.deliveries`) return one
+page per call.
 
 ```python
 page = isent.contacts.list(limit=100)
@@ -203,6 +204,42 @@ async def print_contacts(isent: AsyncIsent) -> None:  # the same with AsyncIsent
     async for contact in isent.contacts.iterate(segment_id="seg_123"):
         print(contact.email)
 ```
+
+## Sandbox
+
+Use a test key without a domain restriction to render a message and simulate one event. The response includes an
+unsigned webhook fixture. No email or webhook is sent.
+
+```python
+sample = isent.emails.simulate(
+    from_="hello@example.com",
+    to="support@example.com",
+    subject="Hello {{name}}",
+    text="Welcome!",
+    event="email.delivered",
+    variables={"name": "Amira"},
+)
+sample.preview.subject  # "Hello Amira"
+sample.event.data       # sample webhook data
+```
+
+## Received emails
+
+Use a live full-access key. Filter by envelope recipient, domain ID or search text, then fetch the body and
+attachment metadata by email ID. You can also pass the `email_id` from an `email.received` webhook to `get()`.
+
+```python
+page = isent.received_emails.list(recipient="support@example.com", query="invoice", limit=10)
+for summary in page:
+    message = isent.received_emails.get(summary.id)
+    for attachment in message.attachments:
+        if attachment.available and attachment.id:
+            download = isent.received_emails.attachments.download(message.id, attachment.id)
+            file_bytes = download.content
+```
+
+Downloads return up to 10 MiB of original bytes. Treat sender-provided content, including HTML and filenames, as
+untrusted. An expired attachment raises `IsentError` with status 404.
 
 ## Attachments
 

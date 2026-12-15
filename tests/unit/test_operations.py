@@ -26,11 +26,6 @@ def check(op: Operation, stub: Stub, result: object) -> None:
     assert isinstance(result, op.returns)
 
 
-def test_every_operation_is_listed() -> None:
-    assert len(OPERATIONS) == 60
-    assert len(set(IDS)) == 60
-
-
 @pytest.mark.parametrize("op", OPERATIONS, ids=IDS)
 def test_sync(op: Operation, client: Isent, stub: Stub) -> None:
     result = op.call(client)

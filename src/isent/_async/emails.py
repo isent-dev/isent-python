@@ -6,7 +6,7 @@ from datetime import datetime
 from .. import _core
 from .._core import RequestSpec, encode_path
 from .._model import Page, page_of
-from .._models import Email, EmailDetail, SendBatchResponse, SendEmailResponse
+from .._models import Email, EmailDetail, SandboxEmail, SandboxEventType, SendBatchResponse, SendEmailResponse
 from .._params import AttachmentParam, BatchEmailParams, EmailTagParam, Recipients, RequestOptions, TemplateParam
 from ._http import AsyncResource
 
@@ -67,6 +67,37 @@ class AsyncEmails(AsyncResource):
             RequestSpec("POST", "/emails", SendEmailResponse.from_dict, body=body, idempotent=True),
             request_options,
             idempotency_key=idempotency_key,
+        )
+
+    async def simulate(
+        self,
+        *,
+        from_: str,
+        to: Recipients,
+        subject: str,
+        event: SandboxEventType,
+        html: str | None = None,
+        text: str | None = None,
+        variables: Mapping[str, str] | None = None,
+        request_options: RequestOptions | None = None,
+    ) -> SandboxEmail:
+        """Render an email and simulate one webhook event without delivery. ``POST /sandbox/emails``
+
+        Use a test key without a domain restriction. Provide ``html`` or ``text``, optionally with variables.
+        """
+        body = _core.compact(
+            {
+                "from": from_,
+                "to": _core.recipients(to),
+                "subject": subject,
+                "event": event,
+                "html": html,
+                "text": text,
+                "variables": variables,
+            }
+        )
+        return await self._http.request(
+            RequestSpec("POST", "/sandbox/emails", SandboxEmail.from_dict, body=body), request_options
         )
 
     async def batch(
