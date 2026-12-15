@@ -220,7 +220,7 @@ sample = isent.emails.simulate(
     variables={"name": "Amira"},
 )
 sample.preview.subject  # "Hello Amira"
-sample.event.data       # sample webhook data
+sample.event.data  # sample webhook data
 ```
 
 ## Received emails
