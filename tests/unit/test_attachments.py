@@ -99,6 +99,41 @@ class TestHelpers:
 
 
 class TestSend:
+    def test_inline_ids_survive_every_attachment_source(self, client: Isent, stub: Stub, tmp_path: Path) -> None:
+        path = tmp_path / "a.png"
+        path.write_bytes(b"a")
+        stub.queue(httpx.Response(200, content=b"d", headers={"content-type": "image/png"}), json_response())
+        client.emails.send(
+            **SEND,  # type: ignore[arg-type]
+            html='<img src="cid:logo@example.com">',
+            attachments=[
+                Attachment.from_path(path, content_id="a"),
+                Attachment.from_bytes(b"b", "b.png", content_type="image/png", content_id="logo@example.com"),
+                Attachment.from_file(io.BytesIO(b"c"), filename="c.png", content_id="c"),
+                Attachment.from_url("https://files.example.com/d.png", content_id="d"),
+                {"filename": "e.png", "content": "ZQ==", "content_id": "e"},
+                {"filename": "f.png", "content": b"f"},
+            ],
+        )
+        assert stub.body()["html"] == '<img src="cid:logo@example.com">'
+        assert stub.body()["attachments"] == [
+            {"filename": "a.png", "content": "YQ==", "content_id": "a"},
+            {"filename": "b.png", "content": "Yg==", "content_type": "image/png", "content_id": "logo@example.com"},
+            {"filename": "c.png", "content": "Yw==", "content_id": "c"},
+            {"filename": "d.png", "content": "ZA==", "content_type": "image/png", "content_id": "d"},
+            {"filename": "e.png", "content": "ZQ==", "content_id": "e"},
+            {"filename": "f.png", "content": "Zg=="},
+        ]
+
+    async def test_async_inline_url_id_stays_with_the_send(self, aclient: AsyncIsent, stub: Stub) -> None:
+        stub.queue(httpx.Response(200, content=b"x"), json_response())
+        await aclient.emails.send(
+            **SEND,  # type: ignore[arg-type]
+            html='<img src="cid:logo">',
+            attachments=[{"url": "https://files.example.com/logo.png", "content_id": "logo"}],
+        )
+        assert stub.body()["attachments"] == [{"filename": "logo.png", "content": "eA==", "content_id": "logo"}]
+
     def test_encodes_every_kind_before_sending(self, client: Isent, stub: Stub, tmp_path: Path) -> None:
         path = tmp_path / "notes.txt"
         path.write_text("notes")

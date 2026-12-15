@@ -117,6 +117,15 @@ def test_wire_names_differ_from_attributes() -> None:
     assert detail.attachments[0] == attachment
 
 
+def test_inline_attachment_metadata_preserves_both_wire_names() -> None:
+    raw = {"filename": "logo.png", "contentType": "image/png", "size": 21, "content_id": "logo"}
+    attachment = EmailDetail.from_dict({"attachments": [raw]}).attachments[0]
+    assert attachment.content_type == "image/png"
+    assert attachment.content_id == "logo"
+    assert attachment.to_dict() == raw
+    assert EmailAttachment(filename="logo.png", content_type="image/png", size=21, content_id="logo").to_dict() == raw
+
+
 def test_a_model_built_by_hand_serialises_to_wire_names() -> None:
     attachment = EmailAttachment(filename="a.pdf", content_type="text/plain", size=1)
     assert attachment.to_dict() == {"filename": "a.pdf", "contentType": "text/plain", "size": 1}

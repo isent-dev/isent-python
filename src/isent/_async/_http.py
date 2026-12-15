@@ -94,9 +94,11 @@ class AsyncHttp:
         url = _attachments.parse_url(attachment["url"])
         raw_filename = attachment.get("filename")
         raw_override_type = attachment.get("content_type")
+        raw_content_id = attachment.get("content_id")
         normalized_attachment: dict[str, str | None] = {
             "filename": None if raw_filename is None else str(raw_filename),
             "content_type": None if raw_override_type is None else str(raw_override_type),
+            "content_id": None if raw_content_id is None else str(raw_content_id),
         }
         shown = _attachments.shown_url(url)
         current = url

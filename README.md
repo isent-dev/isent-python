@@ -264,6 +264,24 @@ isent.emails.send(
 )
 ```
 
+For inline images, pass a unique `content_id` of 1–78 characters per attachment, optionally ending in `@domain`.
+Use the bare ID without angle brackets or `cid:` in the attachment. Add `cid:` when referencing it in HTML.
+The API validates these IDs. Attachments are available only for individual sends.
+
+```python
+isent.emails.send(
+    from_="Acme <billing@mail.acme.com>",
+    to="amira@example.com",
+    subject="Welcome",
+    html='<img src="cid:logo" alt="Acme">',
+    attachments=[Attachment.from_path("logo.png", content_type="image/png", content_id="logo")],
+)
+```
+
+All four `Attachment` helpers and plain attachment dictionaries accept `content_id`. Sent email attachment
+metadata exposes the ID as `content_id` alongside `content_type`. In Django, give inline MIME parts a filename
+and a `Content-ID` header such as `<logo@example.com>`. The backend removes the surrounding angle brackets.
+
 The filename defaults to the file's or URL's last segment, and `content_type` to the download's (the API otherwise
 infers it from the extension). `Attachment.from_path`, `from_bytes`, `from_file` and `from_url` build SDK-owned
 attachments whose `repr()`, `str()` and `pprint` redact signed URLs (origin only), URL-derived filenames

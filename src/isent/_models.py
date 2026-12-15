@@ -81,6 +81,15 @@ class EmailAttachment(Model):
     """The MIME type."""
     size: int
     """Bytes."""
+    content_id: str | None = None
+    """Inline Content-ID if supplied on send."""
+
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        # Keep the original wire shape when constructing ordinary attachments by hand.
+        if not hasattr(self, "_raw") and self.content_id is None:
+            del data["content_id"]
+        return data
 
 
 @dataclass(kw_only=True)
