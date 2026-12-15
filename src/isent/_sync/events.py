@@ -22,7 +22,10 @@ class Events(Resource):
         idempotency_key: str | None = None,
         request_options: RequestOptions | None = None,
     ) -> EventAccepted:
-        """Start every active automation triggered by ``event`` (such as ``user.signed_up``). ``POST /events``
+        """Start matching automations for ``event`` (such as ``user.signed_up``). ``POST /events``
+
+        A partial 202 sets ``limit_reached``. If the monthly allowance blocks all matching runs,
+        the API returns 429 ``monthly_quota_exceeded``.`
 
         Name the contact by ``contact_id`` or ``email`` (an unknown address becomes a new contact). ``payload`` is
         your data for the automation's blocks, sent as given (up to 16 KB).
