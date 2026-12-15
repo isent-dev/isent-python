@@ -63,6 +63,28 @@ OPERATIONS: list[Operation] = [
         },
     ),
     Operation(
+        "emails.simulate",
+        lambda c: c.emails.simulate(
+            from_="hello@example.com",
+            to="support@example.com",
+            subject="Hello {{name}}",
+            text="Hello!",
+            event="email.received",
+            variables={"name": "Amira"},
+        ),
+        "POST",
+        "/sandbox/emails",
+        sdk.SandboxEmail,
+        body={
+            "from": "hello@example.com",
+            "to": ["support@example.com"],
+            "subject": "Hello {{name}}",
+            "text": "Hello!",
+            "event": "email.received",
+            "variables": {"name": "Amira"},
+        },
+    ),
+    Operation(
         "emails.batch",
         lambda c: c.emails.batch([EMAIL, {**EMAIL, "to": ("zoe@example.com",), "template": {"id": "welcome"}}]),
         "POST",
@@ -88,6 +110,37 @@ OPERATIONS: list[Operation] = [
         body={"scheduled_at": "in 1 hour"},
     ),
     Operation("emails.cancel", lambda c: c.emails.cancel("em_1"), "POST", "/emails/em_1/cancel", sdk.Email),
+    # received emails
+    Operation(
+        "receivedEmails.list",
+        lambda c: c.received_emails.list(
+            limit=5, after="em_9", recipient="support+sales@example.com", query="a & b", domain_id="dom_1"
+        ),
+        "GET",
+        "/received-emails",
+        sdk.Page,
+        query={
+            "limit": "5",
+            "after": "em_9",
+            "recipient": "support+sales@example.com",
+            "query": "a & b",
+            "domain_id": "dom_1",
+        },
+    ),
+    Operation(
+        "receivedEmails.get",
+        lambda c: c.received_emails.get("em_1"),
+        "GET",
+        "/received-emails/em_1",
+        sdk.ReceivedEmailDetail,
+    ),
+    Operation(
+        "receivedEmails.attachments.download",
+        lambda c: c.received_emails.attachments.download("em_1", "att_1"),
+        "GET",
+        "/received-emails/em_1/attachments/att_1",
+        sdk.AttachmentDownload,
+    ),
     # domains
     Operation("domains.list", lambda c: c.domains.list(), "GET", "/domains", sdk.Page),
     Operation(
@@ -550,4 +603,11 @@ OPERATIONS: list[Operation] = [
 ]
 
 IDEMPOTENT = {"emails.send", "emails.batch", "events.send"}
-PAGINATED = {"emails.list", "contacts.list", "broadcasts.list", "suppressions.list", "webhooks.deliveries.list"}
+PAGINATED = {
+    "emails.list",
+    "receivedEmails.list",
+    "contacts.list",
+    "broadcasts.list",
+    "suppressions.list",
+    "webhooks.deliveries.list",
+}

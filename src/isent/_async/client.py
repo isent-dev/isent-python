@@ -13,6 +13,7 @@ from .contacts import AsyncContacts
 from .domains import AsyncDomains
 from .emails import AsyncEmails
 from .events import AsyncEvents
+from .received_emails import AsyncReceivedEmails
 from .segments import AsyncSegments
 from .suppressions import AsyncSuppressions
 from .templates import AsyncTemplates
@@ -44,6 +45,7 @@ class AsyncIsent:
     """
 
     emails: AsyncEmails
+    received_emails: AsyncReceivedEmails
     domains: AsyncDomains
     api_keys: AsyncApiKeys
     contacts: AsyncContacts
@@ -68,6 +70,7 @@ class AsyncIsent:
         config = _core.ClientConfig.create(api_key, base_url, timeout, max_retries, headers)
         self._http = AsyncHttp(config, http_client)
         self.emails = AsyncEmails(self._http)
+        self.received_emails = AsyncReceivedEmails(self._http)
         self.domains = AsyncDomains(self._http)
         self.api_keys = AsyncApiKeys(self._http)
         self.contacts = AsyncContacts(self._http)

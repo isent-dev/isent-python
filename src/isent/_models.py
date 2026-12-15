@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from ._model import Model, redacted_repr, wire
@@ -10,6 +10,7 @@ from ._model import Model, redacted_repr, wire
 __all__ = [
     "ApiKey",
     "ApiKeyCreated",
+    "AttachmentDownload",
     "AutomationRun",
     "Broadcast",
     "Contact",
@@ -24,6 +25,13 @@ __all__ = [
     "EmailEvent",
     "EmailTag",
     "EventAccepted",
+    "ReceivedEmail",
+    "ReceivedEmailAttachment",
+    "ReceivedEmailDetail",
+    "SandboxEmail",
+    "SandboxEmailEvent",
+    "SandboxEmailPreview",
+    "SandboxEventType",
     "Segment",
     "SegmentContactRemoved",
     "SegmentContactsAdded",
@@ -142,6 +150,85 @@ class SendEmailResponse(Model):
 class SendBatchResponse(Model):
     data: list[SendEmailResponse]
     """One id per email, in request order."""
+
+
+SandboxEventType = Literal["email.delivered", "email.bounced", "email.complained", "email.received"]
+
+
+@dataclass(kw_only=True)
+class SandboxEmailPreview(Model):
+    subject: str
+    html: str | None = field(repr=False)
+    text: str | None = field(repr=False)
+
+
+@dataclass(kw_only=True)
+class SandboxEmailEvent(Model):
+    type: SandboxEventType
+    created_at: str
+    data: dict[str, Any]
+
+
+@dataclass(kw_only=True)
+class SandboxEmail(Model):
+    """A temporary email ID, a rendered preview and an unsigned webhook fixture."""
+
+    id: str
+    preview: SandboxEmailPreview
+    event: SandboxEmailEvent
+
+
+# Received emails
+
+
+@dataclass(kw_only=True)
+class ReceivedEmail(Model):
+    """A received email without its body."""
+
+    object: Literal["email"]
+    id: str
+    direction: Literal["inbound"]
+    domain_id: str | None
+    from_: str
+    to: list[str]
+    subject: str
+    envelope_recipient: str | None
+    received_at: str
+
+
+@dataclass(kw_only=True)
+class ReceivedEmailAttachment(Model):
+    """Attachment metadata. Download by id when available."""
+
+    id: str | None
+    filename: str
+    content_type: str
+    size: int
+    content_id: str | None
+    disposition: Literal["attachment", "inline"] | None
+    available: bool
+
+
+@dataclass(kw_only=True)
+class ReceivedEmailDetail(ReceivedEmail):
+    """A received email with its parsed content."""
+
+    cc: list[str]
+    reply_to: list[str]
+    text: str | None = field(repr=False)
+    html: str | None = field(repr=False)
+    headers: dict[str, str] = field(repr=False)
+    message_id: str | None
+    in_reply_to: str | None
+    error: str | None
+    attachments: list[ReceivedEmailAttachment]
+
+
+@dataclass(kw_only=True)
+class AttachmentDownload(Model):
+    """The attachment bytes and the HTTP metadata in ``last_response``."""
+
+    content: bytes = field(repr=False)
 
 
 # Domains

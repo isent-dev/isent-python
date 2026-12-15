@@ -245,6 +245,8 @@ class RequestSpec(Generic[T]):
     """JSON body; ``None`` sends none."""
     idempotent: bool = False
     """The operation takes an Idempotency-Key: one is generated unless the caller passes one."""
+    binary: bool = False
+    """A successful response contains attachment bytes. Errors still use JSON."""
 
 
 @dataclass(frozen=True)
@@ -270,7 +272,8 @@ def prepare(
 ) -> Prepared:
     options = options or {}
     extra = {k.lower(): v for k, v in (options.get("headers") or {}).items()}
-    headers = {"accept": "application/json", "user-agent": USER_AGENT, **config.headers, **extra}
+    accept = "application/octet-stream" if spec.binary else "application/json"
+    headers = {"accept": accept, "user-agent": USER_AGENT, **config.headers, **extra}
     headers["authorization"] = f"Bearer {config.api_key}"
     # An Idempotency-Key in the client's headers is never sent: a fixed key would turn every later send into a replay
     # of the first. Only emails.send, emails.batch and events.send carry a key.
@@ -335,7 +338,9 @@ def parse_response(spec: RequestSpec[T], response: httpx.Response) -> T | IsentE
     headers = response.headers
     body: Any = None
     parsed = True
-    if response.content.strip():
+    if spec.binary and response.is_success:
+        body = {"content": response.content}
+    elif response.content.strip():
         try:
             body = json.loads(response.content)
         except ValueError:

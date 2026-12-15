@@ -14,6 +14,7 @@ from .contacts import Contacts
 from .domains import Domains
 from .emails import Emails
 from .events import Events
+from .received_emails import ReceivedEmails
 from .segments import Segments
 from .suppressions import Suppressions
 from .templates import Templates
@@ -45,6 +46,7 @@ class Isent:
     """
 
     emails: Emails
+    received_emails: ReceivedEmails
     domains: Domains
     api_keys: ApiKeys
     contacts: Contacts
@@ -69,6 +71,7 @@ class Isent:
         config = _core.ClientConfig.create(api_key, base_url, timeout, max_retries, headers)
         self._http = Http(config, http_client)
         self.emails = Emails(self._http)
+        self.received_emails = ReceivedEmails(self._http)
         self.domains = Domains(self._http)
         self.api_keys = ApiKeys(self._http)
         self.contacts = Contacts(self._http)

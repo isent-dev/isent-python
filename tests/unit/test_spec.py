@@ -21,6 +21,8 @@ import isent
 from isent import API_ERROR_NAMES, AsyncIsent, Isent, Model, Page, webhooks
 from isent import _params as params
 
+from . import operations
+
 ROOT = Path(__file__).resolve().parents[2]
 SPEC: dict[str, Any] = json.loads((ROOT / "openapi" / "isent.openapi.json").read_text())
 SCHEMAS: dict[str, Any] = SPEC["components"]["schemas"]
@@ -50,6 +52,10 @@ MODELS: dict[str, type[Model]] = {
     "EmailEvent": isent.EmailEvent,
     "EmailTag": isent.EmailTag,
     "EventAccepted": isent.EventAccepted,
+    "ReceivedEmail": isent.ReceivedEmail,
+    "ReceivedEmailAttachment": isent.ReceivedEmailAttachment,
+    "ReceivedEmailDetail": isent.ReceivedEmailDetail,
+    "SandboxEmail": isent.SandboxEmail,
     "Segment": isent.Segment,
     "SegmentContactRemoved": isent.SegmentContactRemoved,
     "SegmentContactsAdded": isent.SegmentContactsAdded,
@@ -83,6 +89,7 @@ MODELS: dict[str, type[Model]] = {
 # Schemas the SDK represents another way.
 OTHER_SCHEMAS = {
     "ApiError": "IsentError (names checked below)",
+    "AttachmentDownload": "raw response bytes in AttachmentDownload.content",
     "SendEmailRequest": "the keyword arguments of emails.send and BatchEmailParams (checked with the operations)",
     "WebhookEvent": "isent.webhooks.WebhookEvent, the union of the event classes",
 }
@@ -326,6 +333,19 @@ async def _call_async(
         AsyncIsent("is_test_spec", http_client=http) as client,
     ):
         await resource_method(client, op_id)(*args, **kwargs)
+
+
+def test_every_operation_is_listed() -> None:
+    assert sorted(op.id for op in operations.OPERATIONS) == sorted(OP_IDS)
+    assert {op_id for op_id, _, _, op in OPERATIONS if op.get("x-isent-pagination")} == operations.PAGINATED
+
+
+def test_attachment_download_is_binary() -> None:
+    op = next(op for op_id, _, _, op in OPERATIONS if op_id == "receivedEmails.attachments.download")
+    schema = op["responses"]["200"]["content"]["application/octet-stream"]["schema"]
+    assert resolve(schema) is SCHEMAS["AttachmentDownload"]
+    assert resolve(schema)["format"] == "binary"
+    assert typing.get_type_hints(isent.AttachmentDownload)["content"] is bytes
 
 
 def test_no_method_without_an_operation(clients: tuple[Isent, AsyncIsent]) -> None:

@@ -18,6 +18,8 @@ from isent import (
     EventAccepted,
     Isent,
     NotGiven,
+    SandboxEmailEvent,
+    SandboxEmailPreview,
     Template,
     WebhookWithSecret,
     _core,
@@ -68,6 +70,33 @@ def test_api_keys_and_templates_carry_the_fields_of_the_synced_api() -> None:
     assert template.preview_text == "Thanks"
     assert template.editor == "html"
     assert [(v.type, v.required) for v in template.variables] == [("url", True), ("date", None)]
+
+
+def test_sandbox_preview_and_unsigned_event(client: Isent, stub: Stub) -> None:
+    raw = {
+        "id": "em_test_1",
+        "preview": {"subject": "Hello Amira", "html": "<p>Welcome</p>", "text": None},
+        "event": {
+            "type": "email.delivered",
+            "created_at": "2026-01-01T00:00:00Z",
+            "data": {"email_id": "em_test_1", "to": ["support@example.com"]},
+        },
+    }
+    stub.queue(json_response(body=raw))
+    result = client.emails.simulate(
+        from_="hello@example.com",
+        to=["support@example.com"],
+        subject="Hello {{name}}",
+        html="<p>Welcome</p>",
+        event="email.delivered",
+        variables={"name": "Amira"},
+    )
+    assert isinstance(result.preview, SandboxEmailPreview)
+    assert result.preview.subject == "Hello Amira"
+    assert result.preview.text is None
+    assert isinstance(result.event, SandboxEmailEvent)
+    assert result.event.data["email_id"] == result.id
+    assert result.to_dict() == raw
 
 
 def test_partial_event_acceptance_preserves_started_runs() -> None:
