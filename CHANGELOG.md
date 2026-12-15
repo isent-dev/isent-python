@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/isent-dev/isent-python/compare/v1.0.0...v1.0.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **events:** Expose partial automation acceptance ([54a5b44](https://github.com/isent-dev/isent-python/commit/54a5b44fa62a56936d91d9cd73d63d17b14cd1dd))
+* **events:** Expose partial automation acceptance ([d76b04c](https://github.com/isent-dev/isent-python/commit/d76b04c0cbf3d79e7946ddce17a06fa66481a232))
+
 ## [1.0.0](https://github.com/isent-dev/isent-python/compare/v0.1.0...v1.0.0) (2026-12-10)
 
 
