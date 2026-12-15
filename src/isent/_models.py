@@ -366,6 +366,8 @@ class EventAccepted(Model):
     contact_id: str
     runs: list[AutomationRun]
     """The automation runs the event started."""
+    limit_reached: bool | None = None
+    """True when the monthly allowance blocked additional matching runs."""
 
 
 # Webhooks

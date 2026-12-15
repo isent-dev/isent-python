@@ -15,6 +15,7 @@ from isent import (
     Domain,
     EmailAttachment,
     EmailDetail,
+    EventAccepted,
     Isent,
     NotGiven,
     Template,
@@ -67,6 +68,15 @@ def test_api_keys_and_templates_carry_the_fields_of_the_synced_api() -> None:
     assert template.preview_text == "Thanks"
     assert template.editor == "html"
     assert [(v.type, v.required) for v in template.variables] == [("url", True), ("date", None)]
+
+
+def test_partial_event_acceptance_preserves_started_runs() -> None:
+    run = {"object": "automation_run", "id": "run_1", "automation_id": "au_1", "status": "running"}
+    raw = {"object": "event", "event": "order.paid", "contact_id": "con_1", "runs": [run]}
+    assert EventAccepted.from_dict(raw).limit_reached is None
+    event = EventAccepted.from_dict({**raw, "limit_reached": True})
+    assert event.limit_reached is True
+    assert event.runs[0].id == "run_1"
 
 
 def test_wire_names_differ_from_attributes() -> None:
