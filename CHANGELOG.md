@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/isent-dev/isent-python/compare/v1.0.1...v1.1.0) (2026-12-15)
+
+
+### Features
+
+* List or retrieve received mail and download attachments with a live full-access key. Simulate delivery, bounce, complaint or inbound events with a test-mode key without a domain restriction. No message is stored or delivered by the simulator. ([#6](https://github.com/isent-dev/isent-python/issues/6)) ([24b05ff](https://github.com/isent-dev/isent-python/commit/24b05ffeea913b0e38c90c6e94421293592286a4))
+
 ## [1.0.1](https://github.com/isent-dev/isent-python/compare/v1.0.0...v1.0.1) (2026-12-15)
 
 
